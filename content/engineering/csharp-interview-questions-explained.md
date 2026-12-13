@@ -1,13 +1,13 @@
 ---
-title: "36 C# Interview Questions, Explained by When They Matter"
-description: "A practical, grouped guide to 36 C# interview questions covering types, async, concurrency, memory, and deployment."
+title: "40 C# Interview Questions, Explained by When They Matter"
+description: "A practical, grouped guide to 40 C# interview questions covering types, async, concurrency, memory, and deployment."
 date: 2026-08-01
 draft: false
 featured: true
 tags: ["engineering", "csharp", "dotnet", "interviews", "performance", "async"]
 ---
 
-Strong C# answers connect language mechanics to the code you would choose in production. This guide groups 36 common interview questions into five useful areas: type semantics, modern abstractions, asynchronous work, concurrency, and memory/runtime behaviour.
+Strong C# answers connect language mechanics to the code you would choose in production. This guide groups 40 common interview questions into five useful areas: type semantics, modern abstractions, asynchronous work, concurrency, and memory/runtime behaviour.
 
 You will learn what the runtime is doing, when each feature earns its place, and the trade-offs worth saying out loud in an interview. The payoff is fewer accidental allocations, safer concurrent code, more predictable services, and better deployment choices.
 
@@ -30,7 +30,7 @@ Use generic collections such as `List<int>` instead of `ArrayList`. The benefit 
 
 ### 2. Why can a struct implementing an interface get boxed, and what does it cost?
 
-An interface variable needs an object reference. Assigning a struct to it traditionally boxes the struct; invoking through a constrained generic call can avoid it.
+An interface variable needs an object reference. Assigning a struct to it always boxes the struct; calling the interface method through a constrained generic doesn't, because the JIT specialises `T` for the struct and calls the method directly on the value.
 
 ```csharp
 public readonly struct Meter : IFormattable
@@ -39,10 +39,10 @@ public readonly struct Meter : IFormattable
     public override string ToString() => "1 m";
 }
 
-IFormattable text = new Meter();       // Usually boxes
+IFormattable text = new Meter();       // Boxes
 
 static string Format<T>(T value) where T : IFormattable
-    => value.ToString(null, null);     // Constrained call; avoids boxing
+    => value.ToString(null, null);     // Constrained call on the value; no boxing
 ```
 
 Use constrained generics in reusable, performance-sensitive code. The benefit is interface-shaped APIs without an allocation per call.
@@ -145,9 +145,30 @@ DateOnly renewalDate = new(2026, 8, 1);
 
 Use `DateTimeOffset` for an event that occurred at a point in time. The benefit is preserving the offset; use a time-zone identifier as well when you must apply future DST rules.
 
+### 10. What do nullable reference types guarantee, and what do they not?
+
+Nullable reference types are a **compile-time** flow analysis. `string` means "not expected to be null" and `string?` means "may be null", but both are the same type at runtime, so a null can still arrive through reflection, deserialisation, or code compiled without the feature. The compiler reports warnings rather than errors unless you promote them. Do not confuse them with `int?`, which is a real `Nullable<int>` struct at runtime.
+
+```csharp
+#nullable enable
+
+static int LengthOf(string? text)
+{
+    // return text.Length;       // Warning CS8602: possible null dereference
+    return text?.Length ?? 0;    // The null check satisfies the flow analysis
+}
+
+static void Save(string name)
+{
+    ArgumentNullException.ThrowIfNull(name);   // Runtime guard at a trust boundary
+}
+```
+
+Enable it in new projects (`<Nullable>enable</Nullable>`) and treat the warnings as bugs, especially in libraries. Validate at trust boundaries such as public APIs and deserialised input, because the annotations are not enforced at runtime, and use `!` sparingly: it is a promise to the compiler, not a check. The benefit is catching null-reference bugs at build time instead of in production.
+
 ## 2. Generics and modern abstraction
 
-### 10. How does the JIT specialise generic code for value types versus reference types?
+### 11. How does the JIT specialise generic code for value types versus reference types?
 
 For reference-type arguments, the runtime can commonly share one generic implementation because references have the same representation. For value types, differing sizes and calling conventions usually require specialised native code.
 
@@ -158,7 +179,7 @@ static T Max<T>(T left, T right) where T : IComparable<T>
 
 Use generics rather than `object`-based APIs. The benefit is static type safety and value-type code that can avoid boxing, balanced against more generated code for many value-type instantiations.
 
-### 11. Explain covariance and contravariance with generics.
+### 12. Explain covariance and contravariance with generics.
 
 Covariance (`out`) lets a producer of a more-derived type stand in for a producer of a base type. Contravariance (`in`) lets a consumer of a base type stand in for a consumer of a more-derived type.
 
@@ -172,7 +193,7 @@ Action<string> logName = log;                // in T
 
 Use covariance for read-only outputs and contravariance for handlers/consumers. The benefit is flexible APIs without casts; mutable collections cannot safely be covariant.
 
-### 12. Why are arrays covariant in C#?
+### 13. Why are arrays covariant in C#?
 
 It is a historical CLR compatibility feature: a `string[]` can be assigned to `object[]`. The runtime must then check every write, because storing a non-string object would violate the actual array type.
 
@@ -183,7 +204,7 @@ object[] values = new string[1];
 
 Prefer `IReadOnlyList<out T>` for covariant reads or `List<T>` for mutable collections. The benefit is compile-time safety and no runtime store check.
 
-### 13. What are static abstract interface members?
+### 14. What are static abstract interface members?
 
 They let an interface require static operations that a generic type can call. They power generic math without reflection or runtime type switches.
 
@@ -198,7 +219,7 @@ Use them for generic numeric, unit, or domain-value algorithms. The benefit is c
 
 ## 3. Async: work, continuations, cancellation, and failures
 
-### 14. Does `async` create a new thread? What happens at `await`?
+### 15. Does `async` create a new thread? What happens at `await`?
 
 No. `async` is a control-flow feature, not a thread factory. At an incomplete `await`, the method registers a continuation and returns its `Task` to the caller; a later completion schedules the continuation. I/O can wait without occupying a thread.
 
@@ -209,9 +230,9 @@ public static async Task<string> GetPageAsync(HttpClient client, Uri uri)
 
 Use async for I/O-bound web calls, database calls, and file access. The benefit is scalable services that do not block a thread while waiting.
 
-### 15. What state machine does the compiler generate for an async method?
+### 16. What state machine does the compiler generate for an async method?
 
-The compiler rewrites an `async` method into an `IAsyncStateMachine` with fields for its state, awaiters, locals that survive suspension, and an async method builder. `MoveNext` advances execution before and after each await.
+Through .NET 10, the compiler rewrites an `async` method into an `IAsyncStateMachine` with fields for its state, awaiters, locals that survive suspension, and an async method builder. `MoveNext` advances execution before and after each await. (.NET 11 adds opt-in runtime-native async, which moves this work into the runtime.)
 
 ```csharp
 public static async Task<int> ReadLengthAsync(Stream stream)
@@ -223,7 +244,7 @@ public static async Task<int> ReadLengthAsync(Stream stream)
 
 This explains why locals can survive an await and why an async method that completes synchronously can be very cheap. The benefit of knowing it is avoiding needless `async`/`await` wrappers and state that crosses awaits.
 
-### 16. What is the difference between `Task<T>` and `ValueTask<T>`?
+### 17. What is the difference between `Task<T>` and `ValueTask<T>`?
 
 `Task<T>` is simple, reusable, and can be awaited many times. `ValueTask<T>` can hold either a result directly or wrap a task, avoiding an allocation when synchronous completion is common—but it has stricter consumption rules.
 
@@ -234,9 +255,9 @@ public ValueTask<int> TryReadAsync()
         : new ValueTask<int>(ReadFromStoreAsync());
 ```
 
-Use `ValueTask<T>` only on a measured, hot API where synchronous completion is frequent. The benefit can be fewer allocations; otherwise `Task<T>` is the safer default. Do not await the same `ValueTask` repeatedly or combine it freely with `WhenAll` unless you first call `AsTask()`.
+Use `ValueTask<T>` only on a measured, hot API where synchronous completion is frequent. The benefit can be fewer allocations; otherwise `Task<T>` is the safer default. Do not await the same `ValueTask` more than once, and remember `Task.WhenAll` only accepts `Task`s: call `AsTask()` (once, and then forget the original) on each `ValueTask` first, accepting that this may allocate.
 
-### 17. Why is `async void` dangerous?
+### 18. Why is `async void` dangerous?
 
 It gives the caller no task to await, observe for failure, compose, or cancel. Exceptions escape to the active synchronization context and can terminate the process.
 
@@ -249,7 +270,7 @@ private async void SaveButton_Click(object? sender, EventArgs e)
 
 Use `async void` only for event-handler signatures that require it. Return `Task` everywhere else. The benefit is reliable error handling and testability.
 
-### 18. Why can calling `.Result` or `.Wait()` deadlock with a `SynchronizationContext`?
+### 19. Why can calling `.Result` or `.Wait()` deadlock with a `SynchronizationContext`?
 
 On a UI or legacy ASP.NET context, an awaited continuation may be queued back to the context. If that same context thread blocks on `.Result`, it cannot run the continuation: both wait forever.
 
@@ -261,7 +282,7 @@ string body = await client.GetStringAsync(uri);
 
 Use “async all the way”. The benefit is deadlock-free responsiveness and no blocked worker thread. Modern ASP.NET Core normally has no custom `SynchronizationContext`, but blocking is still wasteful and risks thread-pool starvation.
 
-### 19. What does `ConfigureAwait(false)` actually do?
+### 20. What does `ConfigureAwait(false)` actually do?
 
 It tells an await not to capture the current `SynchronizationContext` (or a non-default task scheduler) for its continuation. It does **not** create a thread, guarantee a background thread, or make a call faster by magic.
 
@@ -271,7 +292,7 @@ string body = await client.GetStringAsync(uri).ConfigureAwait(false);
 
 Use it in reusable libraries that do not need to return to a UI context. The benefit is avoiding unnecessary context hops and deadlock-prone coupling. In ASP.NET Core it usually changes little because there is no request synchronization context to capture.
 
-### 20. What is the real cost of `Task.Run` in a server application?
+### 21. What is the real cost of `Task.Run` in a server application?
 
 `Task.Run` queues CPU work to the thread pool. It adds scheduling overhead and consumes a worker thread; it does not make I/O asynchronous and it does not create a dedicated thread per request.
 
@@ -282,7 +303,7 @@ int result = await Task.Run(() => CalculateScore(input));
 
 For I/O, call the provider's async API directly. For sustained CPU work, use bounded background workers/queues or dedicated compute. The benefit is preventing request threads from being blocked; indiscriminate `Task.Run` merely moves the queue and may exhaust the pool.
 
-### 21. What is thread-pool starvation, and how do you diagnose it?
+### 22. What is thread-pool starvation, and how do you diagnose it?
 
 Starvation occurs when pool threads block or run long work faster than the pool can supply healthy throughput. Symptoms include queued requests, rising latency, low CPU, and slow timers. Sync-over-async and blocking I/O are common causes.
 
@@ -294,7 +315,7 @@ return await repository.GetAsync(id);
 
 Diagnose with `dotnet-counters monitor System.Runtime`, traces (`dotnet-trace`/OpenTelemetry), thread-pool queue length, and blocked stacks. The benefit is fixing the actual blocker—usually by making I/O async or bounding work—not blindly raising minimum thread counts.
 
-### 22. How do you use `CancellationToken` correctly?
+### 23. How do you use `CancellationToken` correctly?
 
 Accept it at operation boundaries, pass it to every cancellable downstream API, honour it at sensible checkpoints, and let `OperationCanceledException` propagate rather than converting normal cancellation into a failure.
 
@@ -312,7 +333,26 @@ public async Task ImportAsync(Stream source, CancellationToken cancellationToken
 
 Use the request-aborted token in APIs and a service-stop token in workers. The benefit is freeing resources promptly when the caller no longer needs the result.
 
-### 23. How does exception handling differ between `Task.WhenAll` and a single `await`?
+### 24. What are `IAsyncEnumerable<T>` and `await foreach`, and when do they beat returning a list?
+
+`IAsyncEnumerable<T>` lets an `async` iterator `yield return` items as they become available, and the consumer pulls them with `await foreach`. Each `MoveNextAsync` can suspend, so a slow source streams its results instead of being buffered into a `List<T>` first. `[EnumeratorCancellation]` lets a token passed through `WithCancellation` reach the iterator's `CancellationToken` parameter.
+
+```csharp
+public static async IAsyncEnumerable<string> ReadLinesAsync(
+    StreamReader reader,
+    [EnumeratorCancellation] CancellationToken cancellationToken = default)
+{
+    while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        yield return line;
+}
+
+await foreach (string line in ReadLinesAsync(reader).WithCancellation(cancellationToken))
+    Console.WriteLine(line);
+```
+
+Use it for paged APIs, database or file streaming, and message feeds where the consumer can start work before the producer finishes. The benefit is a faster first result and bounded memory; the trade-off is a small per-item async cost, so a short, already-in-memory collection is better as a plain `IEnumerable<T>` or `List<T>`.
+
+### 25. How does exception handling differ between `Task.WhenAll` and a single `await`?
 
 `await` on a single task rethrows that task's original exception. `await Task.WhenAll(...)` completes only when all inputs finish, then rethrows one observed failure; the returned `WhenAll` task's `Exception` is an `AggregateException` containing all failures.
 
@@ -336,9 +376,9 @@ Use `WhenAll` for independent fan-out work. The benefit is concurrent latency, w
 
 ## 4. Concurrency and coordination
 
-### 24. What does `lock` compile to, and how does C# 13's `System.Threading.Lock` improve it?
+### 26. What does `lock` compile to, and how does C# 13's `System.Threading.Lock` improve it?
 
-Classic `lock (gate)` is lowered to `Monitor.Enter` in a `try`/`finally`, ensuring `Monitor.Exit` runs. With a `System.Threading.Lock` instance, C# 13 recognises the type and uses its scope-based enter API instead of `Monitor`.
+Classic `lock (gate)` is lowered to `Monitor.Enter` in a `try`/`finally`, ensuring `Monitor.Exit` runs. With a `System.Threading.Lock` (.NET 9+), C# 13 lowers `lock (_gate)` to `using (_gate.EnterScope())`; `EnterScope()` returns a `Lock.Scope` ref struct whose `Dispose()` exits the lock, so `Monitor` isn't involved. The static type has to be exactly `Lock`: convert it to `object` and the compiler warns (CS9216) and quietly falls back to `Monitor`.
 
 ```csharp
 private readonly System.Threading.Lock _gate = new();
@@ -353,7 +393,31 @@ public void Increment()
 
 Use a private, dedicated lock object for short, synchronous critical sections. `Lock` provides clearer intent and can improve performance; never lock on public objects, strings, or `this`, and never `await` inside a lock.
 
-### 25. What guarantees does `volatile` give, and when do you need `Interlocked` instead?
+### 27. How do you protect an async critical section when you cannot `await` inside `lock`?
+
+The compiler rejects an `await` inside a `lock` body (CS1996), and a lock is owned by a thread while an async continuation may resume on another. `SemaphoreSlim` with a count of one is the async-friendly alternative: `WaitAsync` queues without blocking a thread, and the release is not tied to the thread that acquired it.
+
+```csharp
+private readonly SemaphoreSlim _gate = new(1, 1);
+private string? _token;
+
+public async Task<string> GetTokenAsync(CancellationToken cancellationToken)
+{
+    await _gate.WaitAsync(cancellationToken);
+    try
+    {
+        return _token ??= await RefreshTokenAsync(cancellationToken);
+    }
+    finally
+    {
+        _gate.Release();
+    }
+}
+```
+
+Use it to serialise short async sections, such as refreshing a cached token, and always release in `finally`. A higher count turns the same type into an async throttle (`new SemaphoreSlim(8)` allows at most eight concurrent callers). The benefit is mutual exclusion without blocking threads; the trade-off is that it is not re-entrant, so waiting on the same gate again from inside the section waits forever.
+
+### 28. What guarantees does `volatile` give, and when do you need `Interlocked` instead?
 
 `volatile` gives visibility and ordering for individual reads/writes: a volatile write is released and a volatile read is acquired. It does not make compound work such as `count++` atomic.
 
@@ -366,7 +430,7 @@ public void Increment() => Interlocked.Increment(ref _count);
 
 Use `volatile` for a simple state flag; use `Interlocked` for atomic counters, exchanges, and compare-and-swap updates. The benefit is correct lock-free coordination without losing increments.
 
-### 26. When would you use `Channel<T>` over `BlockingCollection<T>`?
+### 29. When would you use `Channel<T>` over `BlockingCollection<T>`?
 
 `Channel<T>` is designed for asynchronous producer/consumer pipelines, supports bounded backpressure, and does not block threads while waiting. `BlockingCollection<T>` is a synchronous, blocking collection from the pre-async era.
 
@@ -378,7 +442,7 @@ string job = await queue.Reader.ReadAsync(cancellationToken);
 
 Use `Channel<T>` for background queues in ASP.NET Core or hosted services. The benefit is natural async flow control and better scalability under load.
 
-### 27. What is the difference between `AsyncLocal<T>` and `ThreadLocal<T>`?
+### 30. What is the difference between `AsyncLocal<T>` and `ThreadLocal<T>`?
 
 `ThreadLocal<T>` stores one value per physical thread. `AsyncLocal<T>` flows with the logical async execution context across awaits (and normally into child tasks), even when the continuation uses another thread.
 
@@ -394,7 +458,7 @@ Use `AsyncLocal<T>` sparingly for correlation, tracing, or ambient request conte
 
 ## 5. Memory management and deployment
 
-### 28. Explain GC generations and object promotion—why is a Gen 2 collection expensive?
+### 31. Explain GC generations and object promotion—why is a Gen 2 collection expensive?
 
 New small objects start in Gen 0. Survivors are promoted to Gen 1, then Gen 2, based on the idea that most objects die young. A Gen 2 collection has to examine a much larger, long-lived heap and can be more disruptive.
 
@@ -405,9 +469,9 @@ _cachedReport = null;
 
 Use allocation profiling before tuning. The benefit is targeting retained objects and allocation rate, rather than forcing `GC.Collect()`—which usually makes matters worse.
 
-### 29. What is the Large Object Heap (LOH), and why does it matter for long-running services?
+### 32. What is the Large Object Heap (LOH), and why does it matter for long-running services?
 
-Large allocations (roughly 85,000 bytes or more) go to the LOH. They are collected with Gen 2 and historically are not compacted by default, so repeated temporary large buffers can cause memory pressure and fragmentation.
+Large allocations (roughly 85,000 bytes or more) go to the LOH. They are collected with Gen 2 and historically are not compacted by default (`GCSettings.LargeObjectHeapCompactionMode` can request a one-off compaction, and the GC may compact on its own under memory pressure), so repeated temporary large buffers can cause memory pressure and fragmentation.
 
 ```csharp
 byte[] buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
@@ -417,7 +481,7 @@ finally { ArrayPool<byte>.Shared.Return(buffer); }
 
 Use streaming, chunking, or pooling for large transient payloads. The benefit is less LOH churn and steadier memory in long-running services.
 
-### 30. How does a finalizer affect object lifetime, and why call `Dispose` and `GC.SuppressFinalize`?
+### 33. How does a finalizer affect object lifetime, and why call `Dispose` and `GC.SuppressFinalize`?
 
 An object with a finalizer survives at least until finalization is queued and completed, often promoting it and delaying memory reclamation. `Dispose` releases scarce unmanaged resources deterministically; `GC.SuppressFinalize(this)` avoids needless finalizer work after that.
 
@@ -436,9 +500,9 @@ public sealed class NativeHandleOwner : IDisposable
 
 Prefer `SafeHandle` rather than hand-written finalizers. The benefit is prompt release of handles and far less finalization complexity.
 
-### 31. What is the difference between Workstation GC and Server GC?
+### 34. What is the difference between Workstation GC and Server GC?
 
-Workstation GC is tuned for responsive client applications. Server GC uses multiple managed heaps and parallel collection to favour throughput on multi-core servers, at a higher memory cost.
+Workstation GC is tuned for responsive client applications. Server GC uses multiple managed heaps and parallel collection to favour throughput on multi-core servers, at a higher memory cost. Since .NET 9, Server GC enables DATAS by default, so the heap count adapts to the app's size; measure rather than assume.
 
 ```xml
 <PropertyGroup>
@@ -448,7 +512,7 @@ Workstation GC is tuned for responsive client applications. Server GC uses multi
 
 Use Server GC for sustained, multi-core backend workloads and evaluate it with real load. The benefit is throughput; a small service or memory-constrained container may not benefit from extra heaps.
 
-### 32. What problem does `Span<T>` solve, and where does it not eliminate allocations?
+### 35. What problem does `Span<T>` solve, and where does it not eliminate allocations?
 
 `Span<T>` provides a cheap view over contiguous memory—arrays, stack buffers, native memory, or strings via `ReadOnlySpan<char>`—so slicing/parsing need not create arrays or substrings.
 
@@ -459,15 +523,32 @@ ReadOnlySpan<char> region = code[..2]; // View only; no substring allocation
 
 Use it in parsers, serializers, and protocol code. The benefit is fewer intermediate allocations. It cannot make the original array/string allocation disappear, cannot outlive its backing memory, and cannot cross an async suspension point.
 
-### 33. When should you use `ArrayPool<T>`?
+### 36. When do you use `Memory<T>` instead of `Span<T>`?
+
+`Span<T>` is a `ref struct`, so it cannot be a field or live across an `await`. `Memory<T>` is an ordinary struct that wraps an array (or other memory) and can be stored, captured, and passed through async code. Its `.Span` property gives you a `Span<T>` for the fast, synchronous part.
+
+```csharp
+public static async Task<int> CountLinesAsync(Stream stream, Memory<byte> buffer)
+{
+    int read = await stream.ReadAsync(buffer);        // Memory<T> survives the await
+    return CountNewLines(buffer.Span[..read]);        // Span<T> for the synchronous work
+}
+
+static int CountNewLines(ReadOnlySpan<byte> data) => data.Count((byte)'\n');
+```
+
+Use `Memory<T>` in async signatures and for buffers that outlive a single stack frame, then call `.Span` once in the synchronous inner work rather than per element. The benefit is one slicing model that works for both sync and async code (`Stream.ReadAsync` accepts `Memory<byte>`); the trade-off is a slightly larger value (an object reference plus offset and length) than a `Span<T>`.
+
+### 37. When should you use `ArrayPool<T>`?
 
 Use it when profiling shows frequent, short-lived arrays—especially medium/large buffers—are driving GC cost. Rent, use only the required segment, and return it in `finally`.
 
 ```csharp
-byte[] rented = ArrayPool<byte>.Shared.Rent(4096);
+const int BufferSize = 4096;
+byte[] rented = ArrayPool<byte>.Shared.Rent(BufferSize);   // May be larger than BufferSize
 try
 {
-    int read = await stream.ReadAsync(rented.AsMemory(0, 4096));
+    int read = await stream.ReadAsync(rented.AsMemory(0, BufferSize));
     await destination.WriteAsync(rented.AsMemory(0, read));
 }
 finally
@@ -478,7 +559,7 @@ finally
 
 The benefit is lower allocation rate and fewer Gen 2/LOH collections. Do not retain or expose a returned buffer; clearing is important for sensitive data but costs CPU.
 
-### 34. How do closures capture variables?
+### 38. How do closures capture variables?
 
 A lambda that uses an outer local captures the **variable**, not a frozen value. The compiler typically creates a hidden object to hold it, which can extend lifetime and allocate.
 
@@ -493,18 +574,18 @@ for (int i = 0; i < 3; i++)
 
 Use a loop-local copy when creating callbacks, and prefer static lambdas where no capture is required. The benefit is correct callback behaviour and fewer accidental allocations/lifetime leaks.
 
-### 35. What is deferred execution in LINQ?
+### 39. What is deferred execution in LINQ?
 
 Most LINQ operators return a recipe, not results. The query runs each time it is enumerated, observing the source's current state and repeating any work or side effects.
 
 ```csharp
-IEnumerable<string> query = users.Where(user => user.IsActive);
-List<string> snapshot = query.ToList(); // Materialises once
+IEnumerable<User> query = users.Where(user => user.IsActive);
+List<User> snapshot = query.ToList(); // Materialises once
 ```
 
 Use deferred execution for composable in-memory pipelines. Materialise with `ToList`, `ToArray`, or an async equivalent when you need a snapshot, multiple enumeration, or to close a database context. The benefit is lazy work; the risk is surprise repeat work.
 
-### 36. What does Native AOT give you, and what does it not support well?
+### 40. What does Native AOT give you, and what does it not support well?
 
 Native AOT compiles an application ahead of time into native code. It can improve startup, reduce deployment size, and lower memory use—excellent for CLI tools, serverless cold starts, and small services.
 
@@ -519,12 +600,12 @@ It is not a transparent switch for reflection-heavy or runtime-code-generation d
 > [!Tip]
 > Treat Native AOT as an architectural feedback loop: source-generated metadata and explicit dependencies often make the application clearer even when AOT is not the final deployment target.
 
+## Alignment: adaptive intelligence
+
+These patterns make a useful foundation for adaptive intelligence: propagating cancellation, correlation, and bounded work gives an AI-enabled service the feedback loops and operational discipline to learn and adjust without becoming an unbounded consumer of threads, memory, or trust.
+
 ## Closing thought
 
 The mature C# engineer is not the person who can recite every runtime rule. It is the person who can look at a feature and ask: **what work, allocation, ownership, or dependency is this hiding—and is that trade worth paying?**
 
 That question turns language knowledge into systems that remain calm under load, understandable under change, and trustworthy when the easy path stops being easy.
-
-## Alignment: adaptive intelligence
-
-These patterns make a useful foundation for adaptive intelligence: propagating cancellation, correlation, and bounded work gives an AI-enabled service the feedback loops and operational discipline to learn and adjust without becoming an unbounded consumer of threads, memory, or trust.
