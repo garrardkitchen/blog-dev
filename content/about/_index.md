@@ -28,6 +28,8 @@ I also build free, open-source tools that solve practical developer problems—f
 - [GIF Creator](https://gif-creator-docs.garrardkitchen.com/) — create polished GIFs with AI-assisted sensitive-content redaction and export controls.
 - [MCP Explorer (legacy)](https://mcp-explorer-docs.garrardkitchen.com/) — test, debug, and explore MCP servers, tools, workflows, and AI chat.
 
+I also build Termorq, an intelligent desktop terminal for Windows that brings common developer workflows into one workspace: shell commands across terminal tabs and split panes, saved HTTP endpoints, and MCP tools. It is available Free from the [Microsoft Store](https://apps.microsoft.com/detail/9n4wvw3sq6ks?hl=en-GB&gl=GB), with advanced AI, workflows, executable runbooks and CLI features in Pro. There is more about it on [my resume site](https://www.garrardkitchen.com/#termorq).
+
 Outside the world of technology, I am a proud father of two energetic boys and a loving and committed husband to Louise. This blog is my space to share insights, lessons, and stories from my professional journey and personal life. Whether you're here for tech tips, career advice, or a glimpse into my day-to-day experiences, I hope you'll find something inspiring and valuable.
 
 Thanks for stopping by!
