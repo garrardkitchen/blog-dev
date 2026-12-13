@@ -68,8 +68,9 @@
 
       {{ with index $posts 0 }}
       <section class="garden-featured-post">
-        <div class="garden-featured-art"><img src="{{ "images/home/agent-feedback-loop.png" | relURL }}"
-            alt="Agent learning feedback loop"></div>
+        <div class="garden-featured-art"><img src="{{ "images/home/agentic-software-factory.svg" | relURL }}"
+            width="880" height="520" decoding="async"
+            alt="Agentic software factory: a loop where a requirement is captured as a work item, refined by agents into a user story and acceptance criteria, approved at a human review gate (or sent back for refinement), claimed for implementation, built by a coder agent, and verified with tests, a build and recorded evidence, with a bounded repair loop. An independent peer review gate follows, a human owns merge and release through CI/CD, and lessons feed back into memory, skills and regression tests. An agent runtime of profiles, gateway, memory, skills and MCP servers powers every stage."></div>
         <div class="garden-featured-copy">
           <p class="garden-eyebrow">Featured</p>
           <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
