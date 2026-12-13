@@ -18,7 +18,7 @@ You will learn what the runtime is doing, when each feature earns its place, and
 
 ### 1. What is boxing, when does it happen implicitly, and what does it cost?
 
-**Boxing** copies a value type (`int`, `DateTime`, struct) into an object on the managed heap. It happens when a value is converted to `object`, an interface, or a non-generic API that expects an object.
+**Boxing** copies a value type (`int`, `DateTime`, struct) into an object on the managed heap (the JIT can sometimes elide the box or stack-allocate it). It happens when a value is converted to `object`, an interface, or a non-generic API that expects an object.
 
 ```csharp
 int count = 42;
@@ -49,7 +49,7 @@ Use constrained generics in reusable, performance-sensitive code. The benefit is
 
 ### 3. What is a `ref struct`, and what restrictions apply?
 
-A `ref struct` is stack-only and can safely hold managed references or stack memory. `Span<T>` is the flagship example. It cannot be boxed, stored in a class field, captured by a lambda, or live across an `await`/`yield` suspension point.
+A `ref struct` is stack-only and can safely hold managed references or stack memory. `Span<T>` is the flagship example. It cannot be boxed, stored in a class field, captured by a lambda, or live across an `await`/`yield` suspension point. C# 13 relaxed some of this: ref structs may implement interfaces and be used in async methods if they don't span an `await`.
 
 ```csharp
 Span<byte> header = stackalloc byte[16];
@@ -60,7 +60,7 @@ Use it for short-lived parsing and buffer work. The benefit is fast, allocation-
 
 ### 4. How does `record struct` differ from `record class` in semantics and performance?
 
-`record class` is an immutable-friendly **reference type**; copies share the same object until `with` creates another. `record struct` is a **value type**; assignment copies its value. Both provide value-based equality by default.
+`record class` is an immutable-friendly **reference type**; copies share the same object until `with` creates another. `record struct` is a **value type**; assignment copies its value. Both provide value-based equality by default. A positional `record struct` has mutable properties unless you declare it `readonly record struct`.
 
 ```csharp
 public record class CustomerId(string Value);
@@ -121,7 +121,7 @@ Rely on value equality, never reference equality, for string content. Explicit i
 
 ### 8. What is the difference between `float`, `double`, and `decimal`, and which should you use for money?
 
-`float` is ~7 decimal digits and 32-bit; `double` is ~15–16 digits and 64-bit. Both use binary floating point, so many decimal fractions are approximations. `decimal` is base-10-oriented, 128-bit, and has 28–29 significant digits.
+`float` is ~6–9 decimal digits and 32-bit; `double` is ~15–17 digits and 64-bit. Both use binary floating point, so many decimal fractions are approximations. `decimal` is base-10-oriented, 128-bit, and has 28–29 significant digits.
 
 ```csharp
 decimal total = 19.99m * 3m; // Money: decimal suffix is required
@@ -195,7 +195,7 @@ Use covariance for read-only outputs and contravariance for handlers/consumers. 
 
 ### 13. Why are arrays covariant in C#?
 
-It is a historical CLR compatibility feature: a `string[]` can be assigned to `object[]`. The runtime must then check every write, because storing a non-string object would violate the actual array type.
+It is a historical CLR compatibility feature: a `string[]` can be assigned to `object[]`. The runtime must then check writes, because storing a non-string object would violate the actual array type.
 
 ```csharp
 object[] values = new string[1];
@@ -246,7 +246,7 @@ This explains why locals can survive an await and why an async method that compl
 
 ### 17. What is the difference between `Task<T>` and `ValueTask<T>`?
 
-`Task<T>` is simple, reusable, and can be awaited many times. `ValueTask<T>` can hold either a result directly or wrap a task, avoiding an allocation when synchronous completion is common—but it has stricter consumption rules.
+`Task<T>` is simple, reusable, and can be awaited many times. `ValueTask<T>` can hold either a result directly or wrap a task (or an `IValueTaskSource<T>`), avoiding an allocation when synchronous completion is common—but it has stricter consumption rules.
 
 ```csharp
 public ValueTask<int> TryReadAsync()
@@ -284,7 +284,7 @@ Use “async all the way”. The benefit is deadlock-free responsiveness and no 
 
 ### 20. What does `ConfigureAwait(false)` actually do?
 
-It tells an await not to capture the current `SynchronizationContext` (or a non-default task scheduler) for its continuation. It does **not** create a thread, guarantee a background thread, or make a call faster by magic.
+It tells an await not to capture the current `SynchronizationContext` (or a non-default task scheduler) for its continuation. It does **not** create a thread, guarantee a background thread, or make a call faster by magic. It has no effect if the awaited task has already completed.
 
 ```csharp
 string body = await client.GetStringAsync(uri).ConfigureAwait(false);
@@ -419,7 +419,7 @@ Use it to serialise short async sections, such as refreshing a cached token, and
 
 ### 28. What guarantees does `volatile` give, and when do you need `Interlocked` instead?
 
-`volatile` gives visibility and ordering for individual reads/writes: a volatile write is released and a volatile read is acquired. It does not make compound work such as `count++` atomic.
+`volatile` gives visibility and ordering for individual reads/writes: a volatile write has release semantics and a volatile read has acquire semantics. There is no single global ordering of volatile writes across threads. It does not make compound work such as `count++` atomic.
 
 ```csharp
 private volatile bool _stopping;
@@ -572,7 +572,7 @@ for (int i = 0; i < 3; i++)
 }
 ```
 
-Use a loop-local copy when creating callbacks, and prefer static lambdas where no capture is required. The benefit is correct callback behaviour and fewer accidental allocations/lifetime leaks.
+Use a loop-local copy when creating callbacks in a `for` loop (`foreach` already gives each iteration its own variable), and prefer static lambdas where no capture is required. The benefit is correct callback behaviour and fewer accidental allocations/lifetime leaks.
 
 ### 39. What is deferred execution in LINQ?
 
